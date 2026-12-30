@@ -76,7 +76,7 @@ fn heat(rgb: vec3<f32>, room: f32) -> vec3<f32> {
 
 // Test C: monotonic shoulder, in units of scene paper white.
 // Preserve x8 below the knee; smoothly approach 8 above it.
-fn diagnostic_tone(rgb: vec3<f32>) -> vec3<f32> {
+fn world_tone(rgb: vec3<f32>) -> vec3<f32> {
     let peak = max(max(rgb.r, rgb.g), rgb.b);
     if (peak <= 0.35) {
         return rgb * 8.0;
@@ -100,7 +100,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             return vec4(heat(sdr, 1.0) * scene, c.a);
         }
         // Test C: monotonic shoulder after HDR expansion, before HUD.
-        return vec4(diagnostic_tone(sdr) * scene, c.a);
+        return vec4(mix(sdr, world_tone(sdr), clamp(params.b.w, 0.0, 1.0)) * scene, c.a);
     }
     var out = sdr;
     if (m > knee && white > 1.0) {
@@ -132,5 +132,5 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         return vec4(heat(out, room) * scene, c.a);
     }
     // Test C: monotonic shoulder after HDR expansion, before HUD.
-    return vec4(diagnostic_tone(out) * scene, c.a);
+    return vec4(mix(out, world_tone(out), clamp(params.b.w, 0.0, 1.0)) * scene, c.a);
 }
