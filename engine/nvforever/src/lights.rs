@@ -70,12 +70,12 @@ const BEVY_TONY: &str = "} @elif(TONEMAP_METHOD_TONY_MC_MAPFACE) {\n    color = 
 /// Dead Money's weather, to (255, 255, 101), saturated, where Tony McMapface turns bright
 /// light pale and never reaches white]. The tonemapping pass keeps running, and with it
 /// the eye adaptation's exposure (eye_adapt.rs), which Bevy applies in that pass.
-const GAME_CLIP: &str = "} @elif(TONEMAP_METHOD_TONY_MC_MAPFACE) {\n    color = min(color, vec3(1.0));";
+const GAME_CLIP: &str = "} @elif(TONEMAP_METHOD_TONY_MC_MAPFACE) {\n    color = min(color * 2.0, vec3(1.0));";
 
 /// With HDR output (hdr.rs) the values above 1 stay: the image-space grade keeps them
 /// apart from its clipped picture and the HDR pass maps them between paper white and the
 /// screen's peak. Everything at or below 1 is the same as with [`GAME_CLIP`].
-const GAME_HDR: &str = "} @elif(TONEMAP_METHOD_TONY_MC_MAPFACE) {\n    color = max(color, vec3(0.0));";
+const GAME_HDR: &str = "} @elif(TONEMAP_METHOD_TONY_MC_MAPFACE) {\n    color = max(color * 2.0, vec3(0.0));";
 
 /// Set once the clip is in place (`NVF_TONEMAP=tony` keeps Bevy's curve, a test aid);
 /// sky.rs then leaves out its inverse of Tony McMapface.
