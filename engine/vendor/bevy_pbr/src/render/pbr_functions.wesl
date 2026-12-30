@@ -1716,9 +1716,9 @@ fn nvf_apply_pbr_lighting(
         @if(NVF_AMBIENT_OCCLUSION)
         let nvf_ambient = view_bindings::lights.ambient_color.rgb * view_bindings::view.exposure * diffuse_occlusion * nvf_ao_multibounce_display(nvf_ao_ambient, diffuse_color);
         let nvf_sum = max(nvf_weights.x * nvf_ambient + nvf_weights.y * nvf_direct, vec3(0.0));
-        // Held to 1 per channel, as the original's lit colour is (lights.rs GAME_CLIP).
+        // HDR experiment: preserve values above 1.0 in the display-value lighting sum.
         @if(!NVF_RTGI_VOLUME)
-        direct_light += 4.0 * nvf_display_to_linear(min(nvf_linear_to_display(diffuse_color) * nvf_sum, vec3(1.0))) / view_bindings::view.exposure;
+        direct_light += nvf_display_to_linear(nvf_linear_to_display(diffuse_color) * nvf_sum) / view_bindings::view.exposure;
         // NVForever RTGI volume (nvforever rtgi_volume.rs): the light with the volume's bounce.
         @if(NVF_RTGI_VOLUME && !NVF_AMBIENT_OCCLUSION)
         let nvf_rtgi_occlusion = diffuse_occlusion;
@@ -1729,7 +1729,7 @@ fn nvf_apply_pbr_lighting(
             nvf_contact_material_ao = diffuse_occlusion;
         }
         @if(NVF_RTGI_VOLUME)
-        direct_light += 4.0 * nvf_display_to_linear(min(nvf_linear_to_display(diffuse_color) * pow(max(nvf_rtgi_light(nvf_weights.x * nvf_ambient, nvf_sum, nvf_rtgi_occlusion, in.world_position.xyz, in.N, in.V), vec3(0.0)), vec3(1.0 / 2.2)), vec3(1.0))) / view_bindings::view.exposure;
+        direct_light += nvf_display_to_linear(nvf_linear_to_display(diffuse_color) * pow(max(nvf_rtgi_light(nvf_weights.x * nvf_ambient, nvf_sum, nvf_rtgi_occlusion, in.world_position.xyz, in.N, in.V), vec3(0.0)), vec3(1.0 / 2.2))) / view_bindings::view.exposure;
     }
 
     // NVForever subsurface scattering (nvforever sss.rs), Physical lighting: before the display
