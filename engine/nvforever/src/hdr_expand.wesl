@@ -74,6 +74,13 @@ fn heat(rgb: vec3<f32>, room: f32) -> vec3<f32> {
     return vec3(0.0, 1.0, 1.0);
 }
 
+// Test B: retain the x8 baseline in dark areas, taper the extra gain in highlights.
+fn diagnostic_gain(rgb: vec3<f32>) -> f32 {
+    let peak = max(max(rgb.r, rgb.g), rgb.b);
+    let t = smoothstep(0.35, 1.5, peak);
+    return mix(8.0, 1.0, t);
+}
+
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let c = textureSample(in_texture, in_sampler, in.uv);
@@ -89,7 +96,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             return vec4(heat(sdr, 1.0) * scene, c.a);
         }
         // Diagnostic A: +3 EV after HDR expansion, before HUD.
-        return vec4(sdr * scene * 8.0, c.a);
+        return vec4(sdr * scene * diagnostic_gain(sdr), c.a);
     }
     var out = sdr;
     if (m > knee && white > 1.0) {
@@ -121,5 +128,5 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         return vec4(heat(out, room) * scene, c.a);
     }
     // Diagnostic A: +3 EV after HDR expansion, before HUD.
-    return vec4(out * scene * 8.0, c.a);
+    return vec4(out * scene * diagnostic_gain(out), c.a);
 }
