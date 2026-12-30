@@ -53,8 +53,8 @@ static SOURCE_GAIN_TENTHS: AtomicU32 = AtomicU32::new(60);
 const EXPAND_KNEE: f32 = 0.6;
 /// The brightness heatmap in place of the picture (the row's switch).
 static HEATMAP: AtomicBool = AtomicBool::new(false);
-/// World shoulder blend, in percent. 100 reproduces the tested shoulder; 0 bypasses it.
-static WORLD_STRENGTH: AtomicU32 = AtomicU32::new(100);
+/// World exposure in quarter EV steps (0..=12). +3 EV reproduces the tested shoulder.
+static WORLD_EXPOSURE: AtomicU32 = AtomicU32::new(12);
 
 /// Whether this run asked for HDR output (the row at start, or `NVF_HDR=1`).
 pub fn on() -> bool {
@@ -362,12 +362,13 @@ impl Plugin for HdrPlugin {
         // World-only HDR adjustment, applied before the HUD. 100% is the tested curve.
         use nvf_play::settings::{add_setting, Slider};
         add_setting(app, Setting::slider(
-            "hdr-world-strength", "Display", "HDR world brightness",
-            "Blends the HDR world brightness curve before the HUD. 0% bypasses it; 100% uses the tested curve.",
+            "hdr-world-exposure", "Display", "HDR world exposure",
+            "World exposure before the HUD. 0 EV bypasses the curve; +3 EV uses the tested shoulder.",
             Slider {
-                get: |_| WORLD_STRENGTH.load(Relaxed) as f32 / 100.0,
-                set: |_, v| WORLD_STRENGTH.store((v.clamp(0.0, 1.0) * 100.0).round() as u32, Relaxed),
-                min: 0.0, step: 0.05, shown: None,
+                get: |_| WORLD_EXPOSURE.load(Relaxed) as f32 / 12.0,
+                set: |_, v| WORLD_EXPOSURE.store((v.clamp(0.0, 1.0) * 12.0).round() as u32, Relaxed),
+                min: 0.0, step: 1.0 / 12.0,
+                shown: Some(|v| format!("+{:.2} EV", (v * 12.0).round() * 0.25)),
             },
         ));
         // One row [design: PR #3348 review, "a lot of settings"]: Off, On, and Calibrate...,
@@ -495,7 +496,7 @@ pub(crate) fn hdr_expand(view: ViewQuery<(&ViewTarget, &bevy::render::camera::Ex
         SOURCE_GAIN_TENTHS.load(Relaxed) as f32 / 10.0,
         EXPAND_MILLI.load(Relaxed) as f32 / 1000.0,
         EXPAND_KNEE,
-        WORLD_STRENGTH.load(Relaxed) as f32 / 100.0,
+        ((2.0_f32.powf(WORLD_EXPOSURE.load(Relaxed) as f32 * 0.25) - 1.0) / 7.0),
     ];
     queue.write_buffer(&p.params, 0, bytemuck_bytes(&params));
     let Some(rp) = cache.get_render_pipeline(p.id) else { return };
