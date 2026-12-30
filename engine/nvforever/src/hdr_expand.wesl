@@ -103,15 +103,17 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     if (room2 > 0.0 && em > 0.0) {
         out += e * (room2 / (em + room2));
     }
+    // F4RHI-style colour matching: keep the SDR picture's channel ratios,
+    // but give it the luminance of the expanded result. This is a separate
+    // experiment from the tone curve; no change to the SDR input or the knee.
     let strength = clamp(params.a.y, 0.0, 1.0);
     if (strength > 0.0) {
-        let o = to_oklab(out);
-        let r = to_oklab(sdr);
-        let chroma = length(o.yz);
-        let rc = length(r.yz);
-        if (rc > 1e-4 && chroma > 1e-4) {
-            let ab = mix(o.yz, r.yz / rc * chroma, strength);
-            out = max(from_oklab(vec3(o.x, ab)), vec3(0.0));
+        let weights = vec3(0.2126, 0.7152, 0.0722);
+        let reference_lum = dot(sdr, weights);
+        let expanded_lum = dot(out, weights);
+        if (reference_lum > 1e-4) {
+            let matched = sdr * (expanded_lum / reference_lum);
+            out = mix(out, matched, strength);
         }
     }
     if (params.a.w > 0.5) {
