@@ -53,6 +53,8 @@ static SOURCE_GAIN_TENTHS: AtomicU32 = AtomicU32::new(60);
 const EXPAND_KNEE: f32 = 0.6;
 /// The brightness heatmap in place of the picture (the row's switch).
 static HEATMAP: AtomicBool = AtomicBool::new(false);
+/// World shoulder blend, in percent. 100 reproduces the tested shoulder; 0 bypasses it.
+static WORLD_STRENGTH: AtomicU32 = AtomicU32::new(100);
 
 /// Whether this run asked for HDR output (the row at start, or `NVF_HDR=1`).
 pub fn on() -> bool {
@@ -357,6 +359,17 @@ impl Plugin for HdrPlugin {
                 _ => info!("hdr: no HDR screen reports its peak; Auto uses {FALLBACK_PEAK} nits"),
             }
         }
+        // World-only HDR adjustment, applied before the HUD. 100% is the tested curve.
+        use nvf_play::settings::{add_setting, Slider};
+        add_setting(app, Setting::slider(
+            "hdr-world-strength", "Display", "HDR world brightness",
+            "Blends the HDR world brightness curve before the HUD. 0% bypasses it; 100% uses the tested curve.",
+            Slider {
+                get: |_| WORLD_STRENGTH.load(Relaxed) as f32 / 100.0,
+                set: |_, v| WORLD_STRENGTH.store((v.clamp(0.0, 1.0) * 100.0).round() as u32, Relaxed),
+                min: 0.0, step: 0.05, shown: None,
+            },
+        ));
         // One row [design: PR #3348 review, "a lot of settings"]: Off, On, and Calibrate...,
         // which opens the two calibration pictures (hdr_calibrate.rs) and keeps nothing itself.
         // Gamma 2.2, highlight colour, expansion and light source gain keep their defaults;
@@ -482,7 +495,7 @@ pub(crate) fn hdr_expand(view: ViewQuery<(&ViewTarget, &bevy::render::camera::Ex
         SOURCE_GAIN_TENTHS.load(Relaxed) as f32 / 10.0,
         EXPAND_MILLI.load(Relaxed) as f32 / 1000.0,
         EXPAND_KNEE,
-        0.0,
+        WORLD_STRENGTH.load(Relaxed) as f32 / 100.0,
     ];
     queue.write_buffer(&p.params, 0, bytemuck_bytes(&params));
     let Some(rp) = cache.get_render_pipeline(p.id) else { return };
