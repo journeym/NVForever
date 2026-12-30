@@ -88,7 +88,8 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         if (params.a.w > 0.5) {
             return vec4(heat(sdr, 1.0) * scene, c.a);
         }
-        return vec4(sdr * scene, c.a);
+        // Diagnostic A: +3 EV after HDR expansion, before HUD.
+        return vec4(sdr * scene * 8.0, c.a);
     }
     var out = sdr;
     if (m > knee && white > 1.0) {
@@ -119,5 +120,6 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     if (params.a.w > 0.5) {
         return vec4(heat(out, room) * scene, c.a);
     }
-    return vec4(out * scene, c.a);
+    // Diagnostic A: +3 EV after HDR expansion, before HUD.
+    return vec4(out * scene * 8.0, c.a);
 }
