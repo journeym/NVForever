@@ -55,6 +55,13 @@ const EXPAND_KNEE: f32 = 0.6;
 static HEATMAP: AtomicBool = AtomicBool::new(false);
 /// World exposure in quarter EV steps (0..=12). +3 EV reproduces the tested shoulder.
 static WORLD_EXPOSURE: AtomicU32 = AtomicU32::new(12);
+static INTERIOR_EXPOSURE: AtomicU32 = AtomicU32::new(0);
+static IN_INTERIOR: AtomicBool = AtomicBool::new(false);
+
+fn update_interior_exposure(world: Option<Res<crate::world::Streamer>>) {
+    IN_INTERIOR.store(world.is_some_and(|w| w.interior.is_some()), Relaxed);
+}
+
 
 /// Whether this run asked for HDR output (the row at start, or `NVF_HDR=1`).
 pub fn on() -> bool {
@@ -371,6 +378,17 @@ impl Plugin for HdrPlugin {
                 shown: Some(|v| format!("+{:.2} EV", (v * 12.0).round() * 0.25)),
             },
         ));
+        add_setting(app, Setting::slider(
+            "hdr-interior-exposure", "Display", "HDR interior exposure",
+            "Independent exposure in interior cells. 0 EV bypasses the world brightness curve indoors.",
+            Slider {
+                get: |_| INTERIOR_EXPOSURE.load(Relaxed) as f32 / 12.0,
+                set: |_, v| INTERIOR_EXPOSURE.store((v.clamp(0.0, 1.0) * 12.0).round() as u32, Relaxed),
+                min: 0.0, step: 1.0 / 12.0,
+                shown: Some(|v| format!("+{:.2} EV", (v * 12.0).round() * 0.25)),
+            },
+        ));
+        app.add_systems(Update, update_interior_exposure);
         // One row [design: PR #3348 review, "a lot of settings"]: Off, On, and Calibrate...,
         // which opens the two calibration pictures (hdr_calibrate.rs) and keeps nothing itself.
         // Gamma 2.2, highlight colour, expansion and light source gain keep their defaults;
@@ -496,7 +514,7 @@ pub(crate) fn hdr_expand(view: ViewQuery<(&ViewTarget, &bevy::render::camera::Ex
         SOURCE_GAIN_TENTHS.load(Relaxed) as f32 / 10.0,
         EXPAND_MILLI.load(Relaxed) as f32 / 1000.0,
         EXPAND_KNEE,
-        ((2.0_f32.powf(WORLD_EXPOSURE.load(Relaxed) as f32 * 0.25) - 1.0) / 7.0),
+        ((2.0_f32.powf((if IN_INTERIOR.load(Relaxed) { INTERIOR_EXPOSURE.load(Relaxed) } else { WORLD_EXPOSURE.load(Relaxed) }) as f32 * 0.25) - 1.0) / 7.0),
     ];
     queue.write_buffer(&p.params, 0, bytemuck_bytes(&params));
     let Some(rp) = cache.get_render_pipeline(p.id) else { return };
