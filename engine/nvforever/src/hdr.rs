@@ -57,9 +57,16 @@ static HEATMAP: AtomicBool = AtomicBool::new(false);
 static WORLD_EXPOSURE: AtomicU32 = AtomicU32::new(12);
 static INTERIOR_EXPOSURE: AtomicU32 = AtomicU32::new(0);
 static IN_INTERIOR: AtomicBool = AtomicBool::new(false);
+/// Daylight weight (0..1000), derived from the game's sun elevation.
+static DAYLIGHT_MILLI: AtomicU32 = AtomicU32::new(0);
 
-fn update_interior_exposure(world: Option<Res<crate::world::Streamer>>) {
+fn update_interior_exposure(world: Option<Res<crate::world::Streamer>>, sky: Option<Res<crate::sky::SkyState>>) {
     IN_INTERIOR.store(world.is_some_and(|w| w.interior.is_some()), Relaxed);
+    // Fade the outdoor boost from civil twilight to a moderately high sun.
+    let elevation = sky.map_or(-90.0, |s| s.sun_elevation());
+    let t = ((elevation + 6.0) / 16.0).clamp(0.0, 1.0);
+    let daylight = t * t * (3.0 - 2.0 * t);
+    DAYLIGHT_MILLI.store((daylight * 1000.0).round() as u32, Relaxed);
 }
 
 
@@ -370,7 +377,7 @@ impl Plugin for HdrPlugin {
         use nvf_play::settings::{add_setting, Slider};
         add_setting(app, Setting::slider(
             "hdr-world-exposure", "Display", "HDR world exposure",
-            "World exposure before the HUD. 0 EV bypasses the curve; +3 EV uses the tested shoulder.",
+            "Daytime outdoor exposure before the HUD. Fades to 0 EV at night based on sun elevation.",
             Slider {
                 get: |_| WORLD_EXPOSURE.load(Relaxed) as f32 / 12.0,
                 set: |_, v| WORLD_EXPOSURE.store((v.clamp(0.0, 1.0) * 12.0).round() as u32, Relaxed),
@@ -514,7 +521,12 @@ pub(crate) fn hdr_expand(view: ViewQuery<(&ViewTarget, &bevy::render::camera::Ex
         SOURCE_GAIN_TENTHS.load(Relaxed) as f32 / 10.0,
         EXPAND_MILLI.load(Relaxed) as f32 / 1000.0,
         EXPAND_KNEE,
-        ((2.0_f32.powf((if IN_INTERIOR.load(Relaxed) { INTERIOR_EXPOSURE.load(Relaxed) } else { WORLD_EXPOSURE.load(Relaxed) }) as f32 * 0.25) - 1.0) / 7.0),
+        if IN_INTERIOR.load(Relaxed) {
+            (2.0_f32.powf(INTERIOR_EXPOSURE.load(Relaxed) as f32 * 0.25) - 1.0) / 7.0
+        } else {
+            let daylight = DAYLIGHT_MILLI.load(Relaxed) as f32 / 1000.0;
+            (2.0_f32.powf(WORLD_EXPOSURE.load(Relaxed) as f32 * 0.25 * daylight) - 1.0) / 7.0
+        },
     ];
     queue.write_buffer(&p.params, 0, bytemuck_bytes(&params));
     let Some(rp) = cache.get_render_pipeline(p.id) else { return };
