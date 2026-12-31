@@ -53,9 +53,8 @@ static SOURCE_GAIN_TENTHS: AtomicU32 = AtomicU32::new(60);
 const EXPAND_KNEE: f32 = 0.6;
 /// The brightness heatmap in place of the picture (the row's switch).
 static HEATMAP: AtomicBool = AtomicBool::new(false);
-/// World exposure in quarter EV steps (0..=12). +3 EV reproduces the tested shoulder.
-static WORLD_EXPOSURE: AtomicU32 = AtomicU32::new(12);
-static INTERIOR_EXPOSURE: AtomicU32 = AtomicU32::new(0);
+/// Fixed outdoor daylight exposure; interiors and night retain the original HDR mapping.
+const WORLD_DAYLIGHT_EV: f32 = 3.0;
 static IN_INTERIOR: AtomicBool = AtomicBool::new(false);
 /// Daylight weight (0..1000), derived from the game's sun elevation.
 static DAYLIGHT_MILLI: AtomicU32 = AtomicU32::new(0);
@@ -373,28 +372,6 @@ impl Plugin for HdrPlugin {
                 _ => info!("hdr: no HDR screen reports its peak; Auto uses {FALLBACK_PEAK} nits"),
             }
         }
-        // World-only HDR adjustment, applied before the HUD. 100% is the tested curve.
-        use nvf_play::settings::{add_setting, Slider};
-        add_setting(app, Setting::slider(
-            "hdr-world-exposure", "Display", "HDR world exposure",
-            "Daytime outdoor exposure before the HUD. Fades to 0 EV at night based on sun elevation.",
-            Slider {
-                get: |_| WORLD_EXPOSURE.load(Relaxed) as f32 / 12.0,
-                set: |_, v| WORLD_EXPOSURE.store((v.clamp(0.0, 1.0) * 12.0).round() as u32, Relaxed),
-                min: 0.0, step: 1.0 / 12.0,
-                shown: Some(|v| format!("+{:.2} EV", (v * 12.0).round() * 0.25)),
-            },
-        ));
-        add_setting(app, Setting::slider(
-            "hdr-interior-exposure", "Display", "HDR interior exposure",
-            "Independent exposure in interior cells. 0 EV bypasses the world brightness curve indoors.",
-            Slider {
-                get: |_| INTERIOR_EXPOSURE.load(Relaxed) as f32 / 12.0,
-                set: |_, v| INTERIOR_EXPOSURE.store((v.clamp(0.0, 1.0) * 12.0).round() as u32, Relaxed),
-                min: 0.0, step: 1.0 / 12.0,
-                shown: Some(|v| format!("+{:.2} EV", (v * 12.0).round() * 0.25)),
-            },
-        ));
         app.add_systems(Update, update_interior_exposure);
         // One row [design: PR #3348 review, "a lot of settings"]: Off, On, and Calibrate...,
         // which opens the two calibration pictures (hdr_calibrate.rs) and keeps nothing itself.
@@ -522,10 +499,10 @@ pub(crate) fn hdr_expand(view: ViewQuery<(&ViewTarget, &bevy::render::camera::Ex
         EXPAND_MILLI.load(Relaxed) as f32 / 1000.0,
         EXPAND_KNEE,
         if IN_INTERIOR.load(Relaxed) {
-            (2.0_f32.powf(INTERIOR_EXPOSURE.load(Relaxed) as f32 * 0.25) - 1.0) / 7.0
+            0.0
         } else {
             let daylight = DAYLIGHT_MILLI.load(Relaxed) as f32 / 1000.0;
-            (2.0_f32.powf(WORLD_EXPOSURE.load(Relaxed) as f32 * 0.25 * daylight) - 1.0) / 7.0
+            (2.0_f32.powf(WORLD_DAYLIGHT_EV * daylight) - 1.0) / 7.0
         },
     ];
     queue.write_buffer(&p.params, 0, bytemuck_bytes(&params));
