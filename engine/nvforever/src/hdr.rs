@@ -419,16 +419,17 @@ impl Plugin for HdrPlugin {
         let Some(render) = app.get_sub_app_mut(RenderApp) else { return };
         render
             .add_systems(RenderStartup, init_pipeline)
-            // After the tonemapped picture's bloom/sharpening, before the image-space
-            // blur and grade: this tests the Fallout4-RT order, where highlight extension
-            // precedes the colour grade. Save thumbnails still capture the pre-expansion
-            // frame (#3808); frame generation's HUD-less copy must capture the expanded
-            // frame or DLSS-G's UI alpha is wrong (PR #3348 review).
+            // As a pass in PostProcess: after bloom/sharpening, before the image-space
+            // blur and grade. This tests the Fallout4-RT order, where highlight extension
+            // precedes the colour grade. Save thumbnails run after PostProcess and therefore
+            // still capture the finished picture; on SDR this pass is inactive (#3808).
+            // Frame generation's HUD-less copy must include the expanded frame or DLSS-G's
+            // UI alpha is wrong (PR #3348 review).
             .add_systems(
                 Core3d,
                 hdr_expand
+                    .in_set(Core3dSystems::PostProcess)
                     .after(crate::post::post_pass)
-                    .after(nvf_play::save::SaveShotSystems)
                     .before(crate::imagespace::blur_pass)
                     .before(crate::frame_gen::capture_hudless)
                     .before(bevy::ui_render::render_pass::ui_pass),
