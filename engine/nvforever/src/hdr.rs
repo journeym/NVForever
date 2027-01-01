@@ -7,11 +7,12 @@
 //! - The main view stays fp16 (graphics.rs) and keeps light above 1: the tonemapping pass
 //!   leaves out the SDR clip (lights.rs `GAME_HDR`) and the grade carries that light
 //!   (imagespace.wesl).
-//! - Before the HUD, [`hdr_expand`] (`hdr_expand.wesl`) spreads the top of the SDR range by
-//!   the expansion row and lifts the light past SDR white towards the screen's peak (Auto:
-//!   the window's screen as Windows reports it), never past it. Only the window's camera:
-//!   the water's reflection camera renders into a texture the frame samples, which must stay
-//!   in the picture's range.
+//! - After the tonemapped picture's bloom/sharpening, but before the image-space blur and
+//!   grade, [`hdr_expand`] (`hdr_expand.wesl`) spreads the top of the SDR range by the
+//!   expansion row and lifts the light past SDR white towards the screen's peak (Auto: the
+//!   window's screen as Windows reports it), never past it. The grade then acts on the
+//!   expanded picture. Only the window's camera: the water's reflection camera renders into
+//!   a texture the frame samples, which must stay in the picture's range.
 //! - The final blit to the window (vendored bevy_core_pipeline `blit`) decodes the SDR range
 //!   with gamma 2.2 and scales so the HUD's white shows at the HUD brightness.
 
