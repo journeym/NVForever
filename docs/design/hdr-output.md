@@ -107,10 +107,6 @@ an SDR screen shows (world.md §8). The path, in order:
       original's per-channel clip gives it (a lantern's wall burns yellow-white, as in the
       original's frames). The same idea as RenoDX's hue correction [documented:
       clshortfuse/renodx wiki, "Hue Correction"].
-5. **Image-space grade** (imagespace.wesl): the grade has already acted on the SDR-range
-   picture before HDR expansion; it still carries any pre-existing light above 1 separately
-   (saturation, tint, brightness, VATS, fade). With SDR output the HDR expansion is inactive
-   and this path retains the SDR behaviour.
 5. **Window blit** (vendored bevy_core_pipeline `blit.wesl`): the 0..1 range is decoded
    with gamma 2.2 (always: no row sets it), then everything is scaled so
    the HUD's white is the HUD brightness in nits. The HUD is drawn in the same pass at the
