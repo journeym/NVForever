@@ -14,7 +14,7 @@
 // The HUD is drawn after this pass at the HUD's white.
 // `params.a`: x the peak and z the picture's white, both in units of the HUD's white; y the
 // hue restore (0 to 1); w above 0.5 shows the brightness heatmap instead. `params.b`: x the
-// source gain, y the expansion (0 to 1), z the knee.
+// source gain, y the expansion (0 to 1), z the knee, w the daylight-only source boost (0..0.25).
 
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 
@@ -75,17 +75,6 @@ fn heat(rgb: vec3<f32>, room: f32) -> vec3<f32> {
     return vec3(0.0, 1.0, 1.0);
 }
 
-// Test C: monotonic shoulder, in units of scene paper white.
-// Preserve x8 below the knee; smoothly approach 8 above it.
-fn world_tone(rgb: vec3<f32>) -> vec3<f32> {
-    let peak = max(max(rgb.r, rgb.g), rgb.b);
-    if (peak <= 0.35) {
-        return rgb * 8.0;
-    }
-    let mapped = 2.8 + 5.2 * (1.0 - exp(-8.0 * (peak - 0.35) / 5.2));
-    return rgb * (mapped / peak);
-}
-
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let c = textureSample(in_texture, in_sampler, in.uv);
@@ -100,8 +89,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         if (params.a.w > 0.5) {
             return vec4(heat(sdr, 1.0) * scene, c.a);
         }
-        // Test C: monotonic shoulder after HDR expansion, before HUD.
-        return vec4(mix(sdr, world_tone(sdr), clamp(params.b.w, 0.0, 1.0)) * scene, c.a);
+        return vec4(sdr * scene, c.a);
     }
     var out = sdr;
     if (m > knee && white > 1.0) {
@@ -110,7 +98,10 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         let out_m = knee + (m - knee) * (1.0 + a * t * t);
         out = sdr * (out_m / m);
     }
-    let e = (rgb - sdr) * max(params.b.x, 0.0);
+    // Daylight raises only light already above SDR white; the graded SDR-range picture
+    // (terrain, buildings, foliage) keeps its colours and contrast.
+    let daylight_gain = 1.0 + clamp(params.b.w, 0.0, 0.25);
+    let e = (rgb - sdr) * max(params.b.x, 0.0) * daylight_gain;
     let room2 = params.a.x / max(scene, 0.01) - white;
     let em = max(max(e.r, e.g), e.b);
     if (room2 > 0.0 && em > 0.0) {
@@ -132,6 +123,5 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     if (params.a.w > 0.5) {
         return vec4(heat(out, room) * scene, c.a);
     }
-    // Test C: monotonic shoulder after HDR expansion, before HUD.
-    return vec4(mix(out, world_tone(out), clamp(params.b.w, 0.0, 1.0)) * scene, c.a);
+    return vec4(out * scene, c.a);
 }
