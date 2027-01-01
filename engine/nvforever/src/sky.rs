@@ -4842,11 +4842,6 @@ pub fn update_sky(
             .unwrap_or(1.0);
         let base_full = PI * unit * sky.sun_scale() * sun_mod * dir_mult;
         let full = if preset_light.sun == 1.0 { base_full } else { base_full * preset_light.sun };
-        // Experiment: boost only the outdoor sun, not ambient, moonlight or the sky.
-        // Use a stronger 50% ceiling to make the direct-light contribution measurable;
-        // fade in above the horizon to avoid a discontinuity at sunrise and sunset.
-        let daylight = smoothstep(0.0, 10.0_f32.to_radians().sin(), light_dir.y);
-        let full = full * (1.0 + 0.50 * daylight);
         aim_sun(&mut light, &mut t, light_dir, to_bevy.rotation * Vec3::Y, full, moon_mult);
         // The display lighting's illuminance, whatever the mode (DisplayLights).
         sky.display_lights.sun_illuminance = sun_illuminance(light_dir.y, full, moon_mult, false);
