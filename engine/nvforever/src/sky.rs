@@ -250,6 +250,8 @@ pub(crate) struct CloudDaylight {
 const SUN_SOUTH: f32 = 9.0 * PI / 180.0;
 /// Elevation (radians) below which the directional light fades out towards the horizon.
 const HORIZON_FADE: f32 = 0.1;
+/// Maximum extra outdoor ambient brightness at full daylight for the exposure experiment.
+const DAYLIGHT_AMBIENT_BOOST: f32 = 0.5;
 /// Game hours per real second at the default TimeScale of 30 [documented: GECK wiki
 /// TimeScale]: a transition-time override, given in real seconds
 /// (SetWeatherTransitionTimeOverride), fades over that many game hours. A weather's own
@@ -4964,8 +4966,12 @@ pub fn update_sky(
         .as_deref()
         .and_then(|o| o.ambient_intensity)
         .unwrap_or(1.0);
+    // Experiment: lift only outdoor ambient fill in daylight; leave direct sunlight,
+    // ambient colour, night and interiors unchanged. Fade in above the horizon.
+    let daylight = smoothstep(0.0, 10.0_f32.to_radians().sin(), sky.sun_light_dir().y);
+    let daylight_ambient = 1.0 + DAYLIGHT_AMBIENT_BOOST * daylight;
     ambient.color = crate::lights::display_ambient([amb[0] + flash.x, amb[1] + flash.y, amb[2] + flash.z].map(crate::lights::linear_to_display));
-    ambient.brightness = if preset_light.ambient == 1.0 { unit * AMBIENT_SHARE * amb_mult } else { unit * AMBIENT_SHARE * preset_light.ambient * amb_mult };
+    ambient.brightness = (if preset_light.ambient == 1.0 { unit * AMBIENT_SHARE * amb_mult } else { unit * AMBIENT_SHARE * preset_light.ambient * amb_mult }) * daylight_ambient;
     (sky.display_lights.ambient_color, sky.display_lights.ambient_brightness) = (ambient.color, ambient.brightness);
 
     // No fog: the fog colour's alpha scales the whole effect, so zero turns it off.
