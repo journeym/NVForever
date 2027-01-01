@@ -1,6 +1,6 @@
 // HDR output's highlights (hdr.rs). The picture comes unclipped from tonemapping and the
-// hot-light path (lights.rs `GAME_HDR`, nif_material.wesl); this pass expands it before the
-// image-space grade, which then works on the expanded values (imagespace.wesl).
+// hot-light path (lights.rs `GAME_HDR`, nif_material.wesl); the image-space grade runs
+// first, then this pass extends only the remaining light above SDR white.
 // 1. The SDR picture (each channel held to 1) keeps everything below the knee. Above it,
 //    the brightest channel is stretched (square of the distance, slope kept at the knee)
 //    so SDR white lands at `white`: paper white plus the expansion's share of 60 % of the
