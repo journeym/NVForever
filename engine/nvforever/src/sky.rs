@@ -251,7 +251,7 @@ const SUN_SOUTH: f32 = 9.0 * PI / 180.0;
 /// Elevation (radians) below which the directional light fades out towards the horizon.
 const HORIZON_FADE: f32 = 0.1;
 /// Maximum extra outdoor ambient brightness at full daylight for the exposure experiment.
-const DAYLIGHT_AMBIENT_BOOST: f32 = 0.2;
+const DAYLIGHT_AMBIENT_BOOST: f32 = 0.0;
 /// Game hours per real second at the default TimeScale of 30 [documented: GECK wiki
 /// TimeScale]: a transition-time override, given in real seconds
 /// (SetWeatherTransitionTimeOverride), fades over that many game hours. A weather's own
