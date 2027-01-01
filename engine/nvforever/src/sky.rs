@@ -4845,7 +4845,7 @@ pub fn update_sky(
         // Experiment: boost only the outdoor sun, not ambient, moonlight or the sky.
         // Fade in above the horizon to avoid a discontinuity at sunrise and sunset.
         let daylight = smoothstep(0.0, 10.0_f32.to_radians().sin(), light_dir.y);
-        let full = full * (1.0 + 0.5 * daylight);
+        let full = full * (1.0 + 0.3 * daylight);
         aim_sun(&mut light, &mut t, light_dir, to_bevy.rotation * Vec3::Y, full, moon_mult);
         // The display lighting's illuminance, whatever the mode (DisplayLights).
         sky.display_lights.sun_illuminance = sun_illuminance(light_dir.y, full, moon_mult, false);
