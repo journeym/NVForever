@@ -54,8 +54,8 @@ static SOURCE_GAIN_TENTHS: AtomicU32 = AtomicU32::new(60);
 const EXPAND_KNEE: f32 = 0.6;
 /// The brightness heatmap in place of the picture (the row's switch).
 static HEATMAP: AtomicBool = AtomicBool::new(false);
-/// Fixed outdoor daylight exposure; interiors and night retain the original HDR mapping.
-const WORLD_DAYLIGHT_EV: f32 = 3.0;
+/// Maximum extra gain applied only to HDR light above SDR white in full daylight.
+const DAYLIGHT_SOURCE_BOOST: f32 = 0.25;
 static IN_INTERIOR: AtomicBool = AtomicBool::new(false);
 /// Daylight weight (0..1000), derived from the game's sun elevation.
 static DAYLIGHT_MILLI: AtomicU32 = AtomicU32::new(0);
@@ -419,18 +419,18 @@ impl Plugin for HdrPlugin {
         let Some(render) = app.get_sub_app_mut(RenderApp) else { return };
         render
             .add_systems(RenderStartup, init_pipeline)
-            // As a pass in PostProcess: after bloom/sharpening, before the image-space
-            // blur and grade. This tests the Fallout4-RT order, where highlight extension
-            // precedes the colour grade. Save thumbnails run after PostProcess and therefore
-            // still capture the finished picture; on SDR this pass is inactive (#3808).
-            // Frame generation's HUD-less copy must include the expanded frame or DLSS-G's
-            // UI alpha is wrong (PR #3348 review).
+            // After the image-space blur and grade: expand only HDR light above SDR white,
+            // leaving the graded SDR-range colours untouched. Save thumbnails run after
+            // PostProcess and still capture the finished picture; on SDR this pass is
+            // inactive (#3808). Frame generation's HUD-less copy must include the expanded
+            // frame or DLSS-G's UI alpha is wrong (PR #3348 review).
             .add_systems(
                 Core3d,
                 hdr_expand
                     .in_set(Core3dSystems::PostProcess)
                     .after(crate::post::post_pass)
-                    .before(crate::imagespace::blur_pass)
+                    .after(crate::imagespace::blur_pass)
+                    .after(bevy::core_pipeline::fullscreen_material::fullscreen_material_system::<crate::imagespace::ImageSpaceGrade>)
                     .before(crate::frame_gen::capture_hudless)
                     .before(bevy::ui_render::render_pass::ui_pass),
             );
@@ -504,8 +504,7 @@ pub(crate) fn hdr_expand(view: ViewQuery<(&ViewTarget, &bevy::render::camera::Ex
         if IN_INTERIOR.load(Relaxed) {
             0.0
         } else {
-            let daylight = DAYLIGHT_MILLI.load(Relaxed) as f32 / 1000.0;
-            (2.0_f32.powf(WORLD_DAYLIGHT_EV * daylight) - 1.0) / 7.0
+            DAYLIGHT_SOURCE_BOOST * DAYLIGHT_MILLI.load(Relaxed) as f32 / 1000.0
         },
     ];
     queue.write_buffer(&p.params, 0, bytemuck_bytes(&params));
