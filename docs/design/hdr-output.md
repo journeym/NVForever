@@ -86,8 +86,9 @@ an SDR screen shows (world.md §8). The path, in order:
    SDR result; above white the light the shape emits, with its emissive multiplier (a
    lantern's glass x 10, a neon tube x 25), so a neon tube ends brighter than a lantern.
    Held to 1 per channel the two are the same.
-3. **HDR pass** (hdr_expand.wesl, after tonemapping and bloom/sharpening, before the
-   image-space blur and grade):
+3. **Image-space blur and grade** (imagespace.rs / imagespace.wesl): the game's screen
+   modifiers and colour grading are applied to the normal SDR-range picture first.
+4. **HDR pass** (hdr_expand.wesl, after the image-space grade and before the HUD):
    1. Highlight expansion: above the knee (0.6, brightest channel) the SDR picture is
       stretched so its white lands at paper white plus the expansion's share of 60 % of
       the room to the peak. The stretch grows with the square of the distance from the
@@ -96,7 +97,10 @@ an SDR screen shows (world.md §8). The path, in order:
    2. Light sources: the light above SDR white, times the source gain, rises from there
       towards the peak on a Reinhard shoulder of its brightest channel (slope 1 at the
       start); the other channels are scaled by the same factor, so the light's colour
-      stays. No value passes the peak, none is cut.
+      stays. In outdoor daylight only, this HDR excess receives up to 25 % extra gain,
+      fading with the sun's elevation; interiors and night receive none. The ordinary
+      SDR-range picture is not brightened or tone-mapped by this boost. No value passes
+      the peak, none is cut.
    3. Hue restore: a changed pixel's hue is turned towards the SDR picture's hue in Oklab
       [documented: Björn Ottosson, "A perceptual color space for image processing", 2020],
       keeping its lightness and chroma. At 100 % bright light keeps the colour the
