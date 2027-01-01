@@ -86,10 +86,8 @@ an SDR screen shows (world.md §8). The path, in order:
    SDR result; above white the light the shape emits, with its emissive multiplier (a
    lantern's glass x 10, a neon tube x 25), so a neon tube ends brighter than a lantern.
    Held to 1 per channel the two are the same.
-3. **Image-space grade** (imagespace.wesl): the grade works on the picture held to 1, as in
-   SDR. The light above 1 is graded apart (saturation, tint, brightness, VATS, fade) and
-   added back. With SDR output this part is zero.
-4. **HDR pass** (hdr_expand.wesl, after post-processing, before the HUD):
+3. **HDR pass** (hdr_expand.wesl, after tonemapping and bloom/sharpening, before the
+   image-space blur and grade):
    1. Highlight expansion: above the knee (0.6, brightest channel) the SDR picture is
       stretched so its white lands at paper white plus the expansion's share of 60 % of
       the room to the peak. The stretch grows with the square of the distance from the
@@ -105,6 +103,10 @@ an SDR screen shows (world.md §8). The path, in order:
       original's per-channel clip gives it (a lantern's wall burns yellow-white, as in the
       original's frames). The same idea as RenoDX's hue correction [documented:
       clshortfuse/renodx wiki, "Hue Correction"].
+4. **Image-space grade** (imagespace.wesl): the grade receives the expanded picture. It
+   grades the SDR-range channels and carries the light above 1 separately (saturation,
+   tint, brightness, VATS, fade). With SDR output the HDR expansion is inactive and this
+   path retains the SDR behaviour.
 5. **Window blit** (vendored bevy_core_pipeline `blit.wesl`): the 0..1 range is decoded
    with gamma 2.2 (always: no row sets it), then everything is scaled so
    the HUD's white is the HUD brightness in nits. The HUD is drawn in the same pass at the
